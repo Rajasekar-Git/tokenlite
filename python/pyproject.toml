@@ -7,7 +7,7 @@ name = "tokenlite"
 version = "0.1.0"
 description = "A free local helper for developers: trims logs and does small coding chores on your own machine, so your paid AI uses fewer tokens."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "Apache-2.0"
 dependencies = []                     # the core needs nothing but Python
 keywords = ["ai", "llm", "local", "tokens", "developer-tools", "offline"]

@@ -35,7 +35,7 @@ def record(kind, before, after):
 def doctor(as_json=False):
     rows = []
     add = lambda n, ok, info="": rows.append({"name": n, "ok": bool(ok), "info": info})
-    add("Python 3.9 or newer", sys.version_info >= (3, 9), platform.python_version())
+    add("Python 3.10 or newer", sys.version_info >= (3, 10), platform.python_version())
     add("Log trimming (no model needed)", trim_log("ok\nError: x\n")["after"] > 0, "built in")
     try:
         import llama_cpp  # noqa: F401  (optional extra)
