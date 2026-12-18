@@ -2,6 +2,7 @@
 // tokenlite: a free local helper that saves paid-AI tokens. Everything runs on this machine.
 // Network is used only by `setup` (one pinned model file from huggingface.co) and the reachability check in `doctor`.
 import fs from 'node:fs';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { trimLog, estimateTokens } from '../src/trim.js';
 import { record, summary } from '../src/stats.js';
@@ -120,11 +121,17 @@ async function main() {
       const steps = plan();
       const dry = flag('--dry-run');
       if (!dry) apply(steps);
-      for (const st of steps) console.log(`${st.changed ? (dry ? 'would update' : st.old == null ? 'created' : 'updated') : 'unchanged'}  ${st.file.replace(process.cwd() + '/', '')}${st.note ? '  (' + st.note + ')' : ''}`);
+      for (const st of steps) console.log(`${st.changed ? (dry ? 'would update' : st.old == null ? 'created' : 'updated') : 'unchanged'}  ${path.relative(process.cwd(), st.file)}${st.note ? '  (' + st.note + ')' : ''}`);
       return console.log(dry ? '\nDry run: nothing written.' : '\nDone. Commit these files so your whole team gets them.');
     }
     case 'map': {
       const r = buildMap(args.length ? args : ['.'], { maxTokens: +opt('max', 2000) });
+      if (!r.files) {
+        const tops = {};
+        for (const f of listFiles(['.'])) if (/\.(tsx?|jsx?|mjs|py)$/.test(f) && f.includes('/')) tops[f.split('/')[0]] = (tops[f.split('/')[0]] || 0) + 1;
+        const list = Object.entries(tops).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([d, n]) => `  tokenlite map ${d}    (${n} code files)`);
+        return console.error(`No TypeScript, JavaScript or Python files under ${args.join(' ') || 'this folder'}.` + (list.length ? `\nTry one of these:\n${list.join('\n')}` : ''));
+      }
       record('map', r.before, r.after);
       console.log(r.text);
       return console.error(`\n[tokenlite] ${r.files} files mapped. Reading them all: ${saved(r)}`);
@@ -146,8 +153,13 @@ async function main() {
       const files = listFiles(args.length ? args : ['.']);
       const sizes = files.map((f) => [f, Math.ceil((readText(f)?.length || 0) / 4)]).sort((a, b) => b[1] - a[1]);
       const total = sizes.reduce((n, [, t]) => n + t, 0);
-      for (const [f, t] of sizes.slice(0, 15)) console.log(`${String(t).padStart(8)}  ${f}`);
-      if (sizes.length > 15) console.log(`          ... ${sizes.length - 15} more files`);
+      const dirs = {};
+      for (const [f, t] of sizes) { const d = f.split('/').slice(0, -1).slice(0, 2).join('/') || '.'; dirs[d] = (dirs[d] || 0) + t; }
+      console.log('By folder:');
+      for (const [d, t] of Object.entries(dirs).sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(`${String(t).padStart(8)}  ${d === '.' ? '(top level)' : d + '/'}`);
+      console.log('\nBiggest files:');
+      for (const [f, t] of sizes.slice(0, 10)) console.log(`${String(t).padStart(8)}  ${f}`);
+      if (sizes.length > 10) console.log(`          ... ${sizes.length - 10} more files`);
       return console.log(`\n~${total} tokens in ${files.length} files (node_modules, build output, lockfiles and binaries not counted).`);
     }
     case 'stats': {

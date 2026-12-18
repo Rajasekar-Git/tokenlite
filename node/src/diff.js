@@ -15,7 +15,23 @@ export function compactDiff({ staged = true, base = null, cwd = process.cwd() } 
   const kept = git(['diff', '-w', '--ignore-blank-lines', '-U2', '--no-color', ...range, ...spec], cwd);
   const keptNames = new Set(git(['diff', '-w', '--ignore-blank-lines', '--name-only', ...range, ...spec], cwd).split('\n').filter(Boolean));
   const dropped = names.filter((n) => !keptNames.has(n));
-  let text = kept.replace(/^index [0-9a-f]+\.\.[0-9a-f]+.*\n/gm, '');
+  let text = collapseRemovals(kept.replace(/^index [0-9a-f]+\.\.[0-9a-f]+.*\n/gm, ''));
   if (dropped.length) text += `\n# also changed, left out (lockfile, generated or whitespace only): ${dropped.join(', ')}\n`;
   return { text: text.trim(), before: estimateTokens(full), after: estimateTokens(text), files: names.length, dropped: dropped.length };
+}
+
+// Long runs of removed lines matter less than what replaces them: keep the first few and count the rest.
+export function collapseRemovals(diff, keep = 3, min = 8) {
+  const out = [], lines = diff.split('\n');
+  for (let i = 0; i < lines.length;) {
+    if (lines[i].startsWith('-') && !lines[i].startsWith('---')) {
+      let j = i;
+      while (j < lines.length && lines[j].startsWith('-') && !lines[j].startsWith('---')) j++;
+      const run = lines.slice(i, j);
+      if (run.length >= min) out.push(...run.slice(0, keep), `-  ... (${run.length - keep} more removed lines)`);
+      else out.push(...run);
+      i = j;
+    } else out.push(lines[i++]);
+  }
+  return out.join('\n');
 }

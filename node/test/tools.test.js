@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { trimLog } from '../src/trim.js';
 import { buildMap } from '../src/map.js';
 import { pack, slim } from '../src/pack.js';
-import { compactDiff } from '../src/diff.js';
+import { compactDiff, collapseRemovals } from '../src/diff.js';
 import { plan, apply } from '../src/init.js';
 import { listFiles } from '../src/files.js';
 
@@ -103,4 +103,12 @@ test('init writes its blocks once and keeps existing content', () => {
   assert.deepEqual(s.permissions.allow, ['Bash(npm test)']);
   assert.ok(s.permissions.deny.includes('Read(./node_modules/**)'));
   assert.ok(plan(dir).every((st) => !st.changed));
+});
+
+test('diff collapses long removed blocks but keeps short ones', () => {
+  const big = ['@@ -1,20 +1,1 @@', ...Array.from({ length: 20 }, (_, i) => `-old ${i}`), '+new'].join('\n');
+  const r = collapseRemovals(big);
+  assert.match(r, /-old 2\n-  \.\.\. \(17 more removed lines\)\n\+new/);
+  assert.equal(collapseRemovals('-a\n-b\n+c'), '-a\n-b\n+c');
+  assert.equal(collapseRemovals('--- a/x\n+++ b/x'), '--- a/x\n+++ b/x');
 });
