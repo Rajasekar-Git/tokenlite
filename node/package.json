@@ -1,0 +1,42 @@
+{
+  "name": "tokenlite",
+  "version": "0.1.0",
+  "description": "A free local helper for developers: trims logs and does small coding chores on your own machine, so your paid AI uses fewer tokens.",
+  "type": "module",
+  "bin": {
+    "tokenlite": "bin/tokenlite.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "optionalDependencies": {
+    "node-llama-cpp": "3.22.4"
+  },
+  "keywords": [
+    "ai",
+    "llm",
+    "local",
+    "tokens",
+    "developer-tools",
+    "offline"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rajasekar-Git/tokenlite.git",
+    "directory": "node"
+  },
+  "homepage": "https://github.com/Rajasekar-Git/tokenlite#readme",
+  "bugs": {
+    "url": "https://github.com/Rajasekar-Git/tokenlite/issues"
+  }
+}

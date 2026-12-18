@@ -1,0 +1,33 @@
+# Publishes a new version when a tag like v0.1.1 is pushed. Both registries use trusted publishing
+# (no long-lived tokens stored in the repo): set it up once on npmjs.com and pypi.org for this repo.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions: { contents: read }
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, id-token: write }
+    defaults: { run: { working-directory: node } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
+      - run: npm install --no-audit --no-fund && npm test
+      - run: npm publish --provenance --access public
+
+  pypi:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, id-token: write }
+    environment: pypi
+    defaults: { run: { working-directory: python } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install build && python -m unittest discover -s tests -t . && python -m build
+        env: { PYTHONPATH: src }
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with: { packages-dir: python/dist }
