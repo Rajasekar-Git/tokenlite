@@ -7,16 +7,34 @@ A free, local helper for developers. It does the cheap work on your own machine 
 - **Installs like any library.** `npm i -g tokenlite` or `pip install tokenlite`. No admin rights, no extra apps.
 - **Open source**, Apache-2.0.
 
-## What v0.1 does
+## Install
 
-| Command | What it does | Needs the model? |
+    npm i -g tokenlite          # for yourself, works in every project
+    npm i -D tokenlite          # for a team: everyone gets the same version (CI: npm ci --omit=optional)
+    npx tokenlite doctor        # try it without installing
+
+## Commands (no model needed)
+
+| Command | What it does | Typical saving |
 |---|---|---|
-| `tokenlite doctor` | Checks every part works on this machine (and is not blocked) | no |
-| `npm test 2>&1 \| tokenlite trim` | Shrinks a build/test log to the errors and their context before you paste it to an AI | no |
-| `tokenlite stats` | Tokens saved in the last 7 days | no |
-| `tokenlite setup` | Downloads the small local model once (Node) | – |
-| `tokenlite ask "..."` | Asks the local model, free and offline (Node) | yes |
-| `tokenlite commit-msg` | Writes a commit message for your staged changes, locally (Node) | yes |
+| `tokenlite init` | One-time per project: tells Claude Code, Cursor, Copilot and Aider to skip `node_modules`, build output and lockfiles, and to answer with small diffs instead of whole files | every request |
+| `npm test 2>&1 \| tokenlite trim` | Shrinks a build/test log to the errors that matter; groups the same error repeated across files (`40× TS2304 … (40 files)`); always keeps the test summary | 80–98% |
+| `tokenlite map [folder]` | One-page map of files, classes, functions and Angular components/services, so the AI need not open every file | 95–99% |
+| `tokenlite pack <paths> [--budget=8000]` | Bundles just the files a task needs, comments stripped; files over budget appear as outlines | 50–90% |
+| `tokenlite diff [--all] [--base=main]` | Compact git diff: no lockfiles, build output, minified files or whitespace-only changes | depends on the change |
+| `tokenlite count [paths]` | How many tokens these files would cost an AI | – |
+| `tokenlite stats` | Tokens saved in the last 7 days | – |
+| `tokenlite doctor` | Checks every part works on this machine (and is not blocked) | – |
+
+Savings measured on real projects; yours will vary. `tokenlite stats` shows your own numbers.
+
+## With the optional local model
+
+| Command | What it does |
+|---|---|
+| `tokenlite setup` | Downloads the small local model once (491 MB, checksum-pinned) |
+| `tokenlite ask "..."` | Asks the local model, free and offline |
+| `tokenlite commit-msg` | Writes a commit message for your staged changes, locally |
 
 ## The local model
 
@@ -29,12 +47,16 @@ prebuilt binaries (Metal, CUDA, Vulkan or CPU). In Python the model is optional 
 ## For IT and security teams
 
 - No network access except the one pinned model download, and `doctor`'s reachability check.
-- No background service, no open ports, no admin rights, nothing written outside `~/.tokenlite`.
+- No background service, no open ports, no admin rights. It writes only to `~/.tokenlite`, plus the project files `tokenlite init` lists when you run it.
 - Usage stats stay in `~/.tokenlite/stats.jsonl` on the machine.
 - Releases are built in public GitHub Actions with npm provenance and PyPI trusted publishing.
 
+## Python package
+
+`pip install tokenlite` currently offers `trim`, `stats` and `doctor` (v0.1). The new commands come to Python once
+the Node version has settled.
+
 ## Roadmap
 
-- v0.2: Python specialist that does small tasks on its own, checked by your tests, and asks your paid AI only when stuck.
-- v0.3: Angular specialist.
-- Later: more languages, and a local engine for Python with no compiler needed.
+- Next: specialists that do small tasks on their own, checked by your tests, and ask your paid AI only when stuck (Python first, then Angular).
+- Later: more languages; Python package catches up with Node.

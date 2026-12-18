@@ -1,7 +1,7 @@
 {
   "name": "tokenlite",
-  "version": "0.1.0",
-  "description": "A free local helper for developers: trims logs and does small coding chores on your own machine, so your paid AI uses fewer tokens.",
+  "version": "0.2.0",
+  "description": "Free local helper that cuts paid-AI tokens: trims logs, maps your project, packs only the files a task needs, compact diffs. Runs on your machine, no account, no telemetry.",
   "type": "module",
   "bin": {
     "tokenlite": "bin/tokenlite.js"

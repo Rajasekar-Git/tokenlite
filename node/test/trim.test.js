@@ -17,7 +17,7 @@ test('hides library stack frames and repeats', () => {
   const r = trimLog(log);
   assert.match(r.text, /main\.py/);
   assert.match(r.text, /library stack frames hidden/);
-  assert.match(r.text, /same line 2 more times/);
+  assert.match(r.text, /3× ValueError: bad input/);
 });
 
 test('a log without errors keeps head and tail', () => {
