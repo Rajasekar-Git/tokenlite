@@ -1,10 +1,10 @@
 // Shrinks build/test logs before they go to a paid AI: keeps errors and their context, drops noise,
 // and groups the same error repeated across many files. Pure JavaScript, no model, no network.
 
-const ERR = /(error|exception|traceback|failed|failure|panic|fatal|assert|cannot |is undefined|not found|ERR!|\bFAIL\b|expected .+ to )|\b(E\d{3,4}|TS\d{4}|NG\d{4})\b/i;
+const ERR = /(error|exception|traceback|failed|failure|panic|fatal|assert|cannot |is undefined|not found|ERR!|\bFAIL\b|expected .+ to |^\s*[✕✖×●]\s|^\s*(Expected|Received):)|\b(E\d{3,4}|TS\d{4}|NG\d{4})\b/i;
 const SUMMARY = /^\s*(Tests?:|Test Suites:|Snapshots:|Executed \d+ of \d+|TOTAL:|=+ .*\b(passed|failed|error)s?\b.* =+$|Ran \d+ tests? in|FAILED \(|OK( \(|$)|\d+ (passing|failing|pending)\b|Found \d+ errors?|✖ \d+ problems?|Build at:|Error: Process completed with exit code)/i;
 const NOISE_FRAME = /(node_modules|site-packages|dist-packages|<frozen |internal\/|node:internal)/;
-const PROGRESS = /^\s*(\d{1,3}%|[#=>\-.\s]{10,}|\[[#=\s>-]+\])\s*$/;
+const PROGRESS = /^\s*(\d{1,3}%|[#=>\-.\s]{10,}|\[[#=\s>-]+\])\s*$|\.\.\.\s*\d{1,3}%\s*$|^\s*[-|\\\/]\s+(Generating|Building|Compiling|Bundling)\b/i;
 const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
 const LOC = /(?:[A-Za-z]:)?[\w@./\\-]+\.(?:tsx?|jsx?|mjs|cjs|py|html|s?css|json|vue)(?:[:(]\d+(?:[:,]\d+)?\)?)?/g;
 const CODE_ID = /\b(TS\d{4}|NG\d{4,5}|E\d{3,4}|[A-Z]\d{3,4})\b/;
@@ -44,7 +44,9 @@ export function trimLog(text, { context = 3, maxLines = 200 } = {}) {
     out.push('Repeated errors (first ' + KEEP_EACH + ' of each shown below):');
     for (const g of repeated.slice(0, 15)) {
       const id = CODE_ID.exec(g.line)?.[1];
-      const msg = g.line.replace(LOC, '').replace(/^[\s:\-–]*(ERROR|error)\s*(in)?\s*[:\-–]*\s*/i, '').trim().slice(0, 140);
+      let msg = g.line.replace(LOC, ''), prevMsg;
+      do { prevMsg = msg; msg = msg.replace(/^[\s:\-–]*(error|warning)?(\s+in)?[\s:\-–]*/i, ''); } while (msg !== prevMsg);
+      msg = msg.trim().slice(0, 140);
       out.push(`  ${g.count}× ${id && !msg.includes(id) ? id + ' ' : ''}${msg}${g.files.size > 1 ? `  (${g.files.size} files)` : ''}`);
     }
     out.push('');
