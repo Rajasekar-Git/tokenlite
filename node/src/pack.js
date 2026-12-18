@@ -28,7 +28,14 @@ export function pack(targets, { budget = 8000, root = process.cwd() } = {}) {
     before += estimateTokens(src);
     const body = slim(src, f);
     const t = estimateTokens(body) + 10;
-    if (used + t > budget) { skipped.push(f); continue; }
+    if (used + t > budget) {
+      if (!parts.length && !skipped.length) {                     // the first file alone is too big: include its start
+        const room = Math.max(200, budget - 60) * 4;
+        parts.push(`=== ${f} (first ${Math.round(room / 4)} of ~${t} tokens; raise --budget for all of it) ===\n${body.slice(0, room)}`);
+        used = budget; continue;
+      }
+      skipped.push(f); continue;
+    }
     parts.push(`=== ${f} ===\n${body}`); used += t;
   }
   let text = parts.join('\n\n');

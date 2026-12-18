@@ -75,6 +75,9 @@ test('pack strips comments and respects the budget', () => {
   assert.doesNotMatch(r.text, /a comment that pack removes/);
   const small = pack(['.'], { root: dir, budget: 60 });
   assert.match(small.text, /not included/);
+  const one = pack(['api/orders.py'], { root: dir, budget: 20 });
+  assert.equal(one.included, 1);
+  assert.match(one.text, /raise --budget/);
 });
 
 test('diff leaves out lockfiles and whitespace-only changes', () => {
