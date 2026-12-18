@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1 (Node)
+- `pack`: when the first file alone is over the budget, include its start (and say how to get all of it) instead of nothing.
+
 ## 0.2.0 (Node)
 - New: `init`, `map`, `pack`, `diff`, `count`. None needs the model.
 - `trim` groups the same error repeated across files and always keeps test summary lines.
