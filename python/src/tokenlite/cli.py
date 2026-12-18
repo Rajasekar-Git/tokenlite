@@ -34,26 +34,27 @@ def record(kind, before, after):
 
 def doctor(as_json=False):
     rows = []
-    add = lambda n, ok, info="": rows.append({"name": n, "ok": bool(ok), "info": info})
+    add = lambda n, ok, info="": rows.append({"name": n, "ok": ok if ok == "optional" else bool(ok), "info": info})
     add("Python 3.10 or newer", sys.version_info >= (3, 10), platform.python_version())
     add("Log trimming (no model needed)", trim_log("ok\nError: x\n")["after"] > 0, "built in")
     try:
         import llama_cpp  # noqa: F401  (optional extra)
         add("Local engine (llama-cpp-python)", True, "installed")
     except Exception as e:  # not installed, or blocked
-        add("Local engine (llama-cpp-python)", False, "optional, not installed: " + str(e)[:80])
+        add("Local engine (llama-cpp-python)", "optional", "optional, not installed: " + str(e)[:80])
     try:
         req = urllib.request.Request(MODEL_URL, method="HEAD")
         with urllib.request.urlopen(req, timeout=15) as r:
             add("Model download reachable (huggingface.co)", r.status < 400, "reachable")
     except Exception as e:
-        add("Model download reachable (huggingface.co)", False, "blocked or offline: " + str(e)[:80])
+        add("Model download reachable (huggingface.co)", "optional", "blocked or offline. On a work network this is usually company policy: ask IT, do not work around it. trim and stats work without it")
     if as_json:
         print(json.dumps({"version": __version__, "platform": f"{sys.platform}-{platform.machine()}", "checks": rows}, indent=2))
     else:
         print(f"tokenlite {__version__} on {sys.platform}-{platform.machine()}\n")
         for r in rows:
-            print(f"{'PASS' if r['ok'] else 'FAIL'}  {r['name']}" + (f"  ({r['info']})" if r["info"] else ""))
+            print(f"{'SKIP' if r['ok'] == 'optional' else 'PASS' if r['ok'] else 'FAIL'}  {r['name']}" + (f"  ({r['info']})" if r["info"] else ""))
+        print("\nReady." if all(r["ok"] for r in rows) else "\nSome checks failed.")
     return 0 if all(r["ok"] for r in rows[:2]) else 1   # the core must pass; the model parts are optional in v0.1
 
 

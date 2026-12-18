@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 (Node) / 0.1.1 (Python)
+- `map`: suggests real folders when the one you name has no code.
+- `count`: totals by folder, then the biggest files.
+- `diff`: long blocks of removed lines shrink to the first 3 plus a count.
+- `init`: short relative paths on Windows.
+- Python `doctor`: the optional engine and a blocked model download show as SKIP, not FAIL.
+
 ## 0.2.1 (Node)
 - `pack`: when the first file alone is over the budget, include its start (and say how to get all of it) instead of nothing.
 
