@@ -29,6 +29,8 @@ export class CartComponent {
   w('src/app/cart/cart.service.ts', `import { Injectable } from '@angular/core';\n@Injectable({ providedIn: 'root' })\nexport class CartService {\n  load() { return []; }\n}\nexport const MAX_ITEMS = 10;\n`);
   w('src/app/cart/cart.component.spec.ts', `describe('x', () => {});\n`);
   w('api/orders.py', `# orders module\nclass OrderService:\n    def __init__(self):\n        pass\n\n    def create(self, item):\n        return item\n\n    def _hidden(self):\n        pass\n\n\ndef list_orders():\n    return []\n`);
+  w('api/__init__.py', '');
+  w('src/app/cart/cart.template.test.mjs', 'export const t = 1;\n');
   w('node_modules/lib/index.js', 'module.exports = 1;\n');
   w('package-lock.json', JSON.stringify({ lockfileVersion: 3, packages: {} }));
   git('init', '-q'); git('add', '.'); git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init');
@@ -59,7 +61,7 @@ test('files skip node_modules and lockfiles', () => {
 
 test('map shows Angular pieces and Python classes, not tests', () => {
   const r = buildMap(['.'], { root: dir });
-  assert.match(r.text, /component <app-cart> CartComponent\{add,total\}/);
+  assert.match(r.text, /^src\/app\/cart\/\n  cart\.component\.ts: component <app-cart> CartComponent\{add,total\}/m);
   assert.match(r.text, /service CartService\{load\}/);
   assert.match(r.text, /const MAX_ITEMS/);
   assert.match(r.text, /class OrderService\{__init__,create\}; def list_orders/);
@@ -111,4 +113,12 @@ test('diff collapses long removed blocks but keeps short ones', () => {
   assert.match(r, /-old 2\n-  \.\.\. \(17 more removed lines\)\n\+new/);
   assert.equal(collapseRemovals('-a\n-b\n+c'), '-a\n-b\n+c');
   assert.equal(collapseRemovals('--- a/x\n+++ b/x'), '--- a/x\n+++ b/x');
+});
+
+test('map hides test files and empty files, and says so', () => {
+  const r = buildMap(['.'], { root: dir });
+  assert.doesNotMatch(r.text, /template\.test\.mjs|^  __init__\.py/m);
+  assert.match(r.text, /1 file with nothing to list/);
+  const tight = buildMap(['.'], { root: dir, maxTokens: 15 });
+  assert.match(tight.text, /Narrow it: tokenlite map /);
 });
