@@ -25,10 +25,22 @@ A free, local helper for developers. It does the cheap work on your own machine 
 | `tokenlite pack <paths> [--budget=8000]` | Bundles just the files a task needs, comments stripped; files over budget appear as outlines | 50–90% |
 | `tokenlite diff [--all] [--base=main]` | Compact git diff: no lockfiles, build output, minified files or whitespace-only changes | depends on the change |
 | `tokenlite count [paths]` | How many tokens these files would cost an AI | – |
+| `npm audit --json \| tokenlite audit` | Vulnerable packages in three groups: safe fixes (`npm audit fix`), major upgrades that may break the app (grouped by the upgrade that fixes them), and no fix yet | 90–97% |
+| `tokenlite sonar issues.json [--min=critical]` | SonarQube/SonarCloud issues grouped by rule, worst first, with file:line places | 90%+ |
 | `tokenlite stats` | Tokens saved in the last 7 days | – |
 | `tokenlite doctor` | Checks every part works on this machine (and is not blocked) | – |
 
 Savings measured on real projects; yours will vary. `tokenlite stats` shows your own numbers.
+
+### Fixing npm audit and Sonar issues without breaking the app
+
+    npm audit --json | npx tokenlite audit > audit.md
+    curl -s -u "$SONAR_TOKEN:" "https://sonar.example.com/api/issues/search?componentKeys=my-project&resolved=false&ps=500" > issues.json
+    npx tokenlite sonar issues.json > sonar.md
+
+Give `audit.md` or `sonar.md` to your AI. `tokenlite init` also tells it the safety rules: smallest change, same
+behaviour, UI and APIs; never `npm audit fix --force`; major upgrades one package at a time; run tests, lint and build
+after each fix. tokenlite itself never connects anywhere: npm and curl fetch the data, with your own credentials.
 
 ## For IT and security teams
 

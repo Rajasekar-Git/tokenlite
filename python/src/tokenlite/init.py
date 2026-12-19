@@ -13,7 +13,10 @@ RULES = """## Saving tokens (tokenlite)
 - To find where things are, run `npx tokenlite map` (or `npx tokenlite map src/app/feature`) before opening many files.
 - Pipe long build or test output through `npx tokenlite trim`, for example `npm test 2>&1 | npx tokenlite trim`.
 - For review or commit messages, use `npx tokenlite diff` instead of the raw git diff.
-- Do not read node_modules, dist, build, coverage, lockfiles or minified files."""
+- Do not read node_modules, dist, build, coverage, lockfiles or minified files.
+- Fixing npm audit or Sonar issues: start from `npm audit --json | npx tokenlite audit` or `npx tokenlite sonar issues.json`.
+  Make the smallest change that keeps behaviour, UI and APIs the same. Never run `npm audit fix --force`; do major
+  upgrades one package at a time. Run the tests, lint and build after each fix, and stop if anything fails."""
 
 START, END = "tokenlite:start", "tokenlite:end"
 

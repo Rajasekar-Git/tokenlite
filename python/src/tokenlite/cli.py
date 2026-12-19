@@ -11,11 +11,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import __version__
+from .audit import compact_audit
 from .diff import compact_diff
 from .files import list_files, read_text
 from .init import apply, plan
 from .map import build_map
 from .pack import js_round, pack
+from .sonar import compact_sonar
 from .trim import estimate_tokens, trim_log
 
 HOME = Path(os.environ.get("TOKENLITE_HOME", Path.home() / ".tokenlite"))
@@ -30,6 +32,8 @@ HELP = f"""tokenlite {__version__}: free local helper that saves paid-AI tokens
   tokenlite pack <paths>      bundle just the files a task needs, comments stripped  [--budget=8000]
   tokenlite diff              compact staged diff: no lockfiles, build output or whitespace  [--all, --base=main]
   tokenlite count [paths]     how many tokens these files would cost an AI
+  npm audit --json | tokenlite audit   vulnerable packages: safe fixes vs breaking (major) upgrades
+  tokenlite sonar issues.json          Sonar issues grouped by rule, worst first  [--min=critical]
   tokenlite stats             tokens saved this week
 
 Nothing is sent anywhere. Your code and your AI keys never leave this machine."""
@@ -81,6 +85,8 @@ def num(s, default):
     """Reads a number flag the way Node's +value does, keeping whole numbers whole."""
     if s is None:
         return default
+    if not s.strip():
+        return 0                                # +"" is 0 in JavaScript
     try:
         v = float(s)
     except ValueError:
@@ -114,10 +120,19 @@ def doctor(as_json=False):
     return 1 if bad else 0
 
 
+def _read_file(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace", newline="") as fh:
+            return fh.read()
+    except FileNotFoundError:
+        raise OSError(f"ENOENT: no such file or directory, open '{path}'") from None
+    except IsADirectoryError:
+        raise OSError("EISDIR: illegal operation on a directory, read") from None
+
+
 def _read_input(args):
     if args:
-        with open(args[0], encoding="utf-8", errors="replace", newline="") as fh:
-            return fh.read()
+        return _read_file(args[0])
     if sys.stdin is None or sys.stdin.isatty():
         return ""
     return sys.stdin.buffer.read().decode("utf-8", "replace")   # raw bytes: keep \r progress lines as they are
@@ -191,6 +206,22 @@ def run(cmd, rest):
         if len(sizes) > 10:
             print(f"          ... {len(sizes) - 10} more files")
         return print(f"\n~{total} tokens in {len(files)} files (node_modules, build output, lockfiles and binaries not counted).")
+    if cmd == "audit":
+        text = _read_input(args)
+        if not text.strip():
+            return err("Pipe npm audit in:  npm audit --json | tokenlite audit")
+        r = compact_audit(text)
+        record("audit", r["before"], r["after"])
+        print(r["text"])
+        return err(f"\n[tokenlite] {saved_text(r)}")
+    if cmd == "sonar":
+        text = "\n".join(_read_file(f) for f in args) if args else _read_input([])
+        if not text.strip():
+            return err("Give the Sonar JSON (web API api/issues/search):  tokenlite sonar issues.json")
+        r = compact_sonar(text, min=opt("min", None), max_rules=num(opt("max", None), 30))
+        record("sonar", r["before"], r["after"])
+        print(r["text"])
+        return err(f"\n[tokenlite] {saved_text(r)}")
     if cmd == "stats":
         s = summary(7)
         return print(f"Last 7 days: {s['count']} uses, ~{s['saved']} tokens saved.")

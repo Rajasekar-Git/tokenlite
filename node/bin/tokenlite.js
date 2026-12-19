@@ -10,6 +10,8 @@ import { pack } from '../src/pack.js';
 import { compactDiff } from '../src/diff.js';
 import { plan, apply } from '../src/init.js';
 import { listFiles, readText } from '../src/files.js';
+import { compactAudit } from '../src/audit.js';
+import { compactSonar } from '../src/sonar.js';
 import { execFileSync } from 'node:child_process';
 
 const execGit = (a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -36,6 +38,8 @@ const HELP = `tokenlite ${VERSION}: free local helper that saves paid-AI tokens
   tokenlite pack <paths>      bundle just the files a task needs, comments stripped  [--budget=8000]
   tokenlite diff              compact staged diff: no lockfiles, build output or whitespace  [--all, --base=main]
   tokenlite count [paths]     how many tokens these files would cost an AI
+  npm audit --json | tokenlite audit   vulnerable packages: safe fixes vs breaking (major) upgrades
+  tokenlite sonar issues.json          Sonar issues grouped by rule, worst first  [--min=critical]
   tokenlite stats             tokens saved this week
 
 Nothing is sent anywhere. Your code and your AI keys never leave this machine.`;
@@ -113,6 +117,22 @@ async function main() {
       for (const [f, t] of sizes.slice(0, 10)) console.log(`${String(t).padStart(8)}  ${f}`);
       if (sizes.length > 10) console.log(`          ... ${sizes.length - 10} more files`);
       return console.log(`\n~${total} tokens in ${files.length} files (node_modules, build output, lockfiles and binaries not counted).`);
+    }
+    case 'audit': {
+      const input = args[0] ? fs.readFileSync(args[0], 'utf8') : await readStdin();
+      if (!input.trim()) return console.error('Pipe npm audit in:  npm audit --json | tokenlite audit');
+      const r = compactAudit(input);
+      record('audit', r.before, r.after);
+      console.log(r.text);
+      return console.error(`\n[tokenlite] ${saved(r)}`);
+    }
+    case 'sonar': {
+      const input = args.length ? args.map((f) => fs.readFileSync(f, 'utf8')).join('\n') : await readStdin();
+      if (!input.trim()) return console.error('Give the Sonar JSON (web API api/issues/search):  tokenlite sonar issues.json');
+      const r = compactSonar(input, { min: opt('min', null), maxRules: +opt('max', 30) });
+      record('sonar', r.before, r.after);
+      console.log(r.text);
+      return console.error(`\n[tokenlite] ${saved(r)}`);
     }
     case 'stats': {
       const s = summary(7);
