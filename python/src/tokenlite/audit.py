@@ -68,12 +68,12 @@ def compact_audit(raw):
         rows.sort(key=lambda r: (rank(r["sev"]), locale_key(r["text"])))
         out.extend(["", title, *("  " + r["text"] for r in rows)])
 
-    sect("Safe to fix, no breaking change:  npm audit fix  (then run your tests and build)", groups["safe"])
+    sect("Safe to fix, no breaking change:  npm audit fix  (then run the unit tests, e2e tests and build)", groups["safe"])
     if groups["major"]:
         by = {}
         for r in groups["major"]:
             by.setdefault(r["fix"], []).append(r)
-        out += ["", "Needs a MAJOR upgrade, may break the UI or services. One at a time: read its migration guide, then run tests and build. Never npm audit fix --force"]
+        out += ["", "Needs a MAJOR upgrade, may break the UI or services. One at a time: read its migration guide, then run the unit tests, e2e tests and build. Never npm audit fix --force"]
         for fix, rows in sorted(by.items(), key=lambda x: (min(rank(r["sev"]) for r in x[1]), -len(x[1]))):
             rows.sort(key=lambda r: rank(r["sev"]))
             worst = [r for r in rows if rank(r["sev"]) <= 1]

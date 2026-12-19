@@ -4,7 +4,8 @@
 - New `audit`: short `npm audit --json` report, split into safe fixes, major upgrades (grouped by the upgrade that
   fixes them) and no fix yet. 97% smaller on a real Angular 14 project.
 - New `sonar`: SonarQube/SonarCloud issues grouped by rule, worst first (`--min=critical`).
-- `init` adds safety rules for these fixes: same behaviour, no `npm audit fix --force`, tests and build after each fix.
+- `init` adds safety rules for these fixes: same behaviour, no `npm audit fix --force`; unit tests, lint, build and
+  e2e tests after each fix. A change counts as done only when unit and e2e tests pass.
 
 ## 0.3.0 (Node and Python)
 - Plain install only: no model, no optional engine, no network access, no runtime dependencies. Removed `setup`, `ask`

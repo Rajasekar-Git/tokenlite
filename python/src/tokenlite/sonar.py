@@ -86,7 +86,7 @@ def compact_sonar(raw, max_rules=30, max_places=6, min=None):
     counts = ", ".join(f"{count[k]} {k}" for k in sorted(count, key=rank))
     n, nf, nr = len(issues), len(files), len(rules)
     out = [f"Sonar: {n} open issue{'' if n == 1 else 's'} ({counts}) in {nf} file{'' if nf == 1 else 's'}, {nr} rule{'' if nr == 1 else 's'}",
-           "Fix with the smallest change that keeps behaviour the same; run the tests and the build after each rule.", ""]
+           "Fix with the smallest change that keeps behaviour the same; run the unit tests, e2e tests and build after each rule.", ""]
     for r in ordered[:slice_end(max_rules)]:
         out.append(f"{r['sev'].ljust(8)} {r['rule']}{' ' + r['type'] if r['type'] else ''} ({len(r['places'])}×): {r['msg'][:160]}")
         out.append("  " + ", ".join(r["places"][:max_places]) + (f", +{len(r['places']) - max_places} more" if len(r["places"]) > max_places else ""))

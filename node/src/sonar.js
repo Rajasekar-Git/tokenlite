@@ -51,7 +51,7 @@ export function compactSonar(raw, { maxRules = 30, maxPlaces = 6, min = null } =
   const sorted = [...rules.values()].sort((a, b) => (RANK[a.sev] ?? 9) - (RANK[b.sev] ?? 9) || b.places.length - a.places.length);
   const counts = Object.keys(count).sort((a, b) => (RANK[a] ?? 9) - (RANK[b] ?? 9)).map((k) => `${count[k]} ${k}`).join(', ');
   const out = [`Sonar: ${issues.length} open issue${issues.length === 1 ? '' : 's'} (${counts}) in ${files.size} file${files.size === 1 ? '' : 's'}, ${rules.size} rule${rules.size === 1 ? '' : 's'}`,
-    'Fix with the smallest change that keeps behaviour the same; run the tests and the build after each rule.', ''];
+    'Fix with the smallest change that keeps behaviour the same; run the unit tests, e2e tests and build after each rule.', ''];
   for (const r of sorted.slice(0, maxRules)) {
     out.push(`${r.sev.padEnd(8)} ${r.rule}${r.type ? ` ${r.type}` : ''} (${r.places.length}×): ${r.msg.slice(0, 160)}`);
     out.push('  ' + r.places.slice(0, maxPlaces).join(', ') + (r.places.length > maxPlaces ? `, +${r.places.length - maxPlaces} more` : ''));

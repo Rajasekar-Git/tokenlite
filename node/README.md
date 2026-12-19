@@ -39,8 +39,8 @@ Savings measured on real projects; yours will vary. `tokenlite stats` shows your
     npx tokenlite sonar issues.json > sonar.md
 
 Give `audit.md` or `sonar.md` to your AI. `tokenlite init` also tells it the safety rules: smallest change, same
-behaviour, UI and APIs; never `npm audit fix --force`; major upgrades one package at a time; run tests, lint and build
-after each fix. tokenlite itself never connects anywhere: npm and curl fetch the data, with your own credentials.
+behaviour, UI and APIs; never `npm audit fix --force`; major upgrades one package at a time; run unit tests, lint, build and e2e tests
+after each fix, including the e2e tests. tokenlite itself never connects anywhere: npm and curl fetch the data, with your own credentials.
 
 ## For IT and security teams
 

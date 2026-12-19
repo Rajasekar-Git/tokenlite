@@ -37,11 +37,11 @@ export function compactAudit(raw) {
     rows.sort((a, b) => (RANK[a.sev] ?? 9) - (RANK[b.sev] ?? 9) || a.text.localeCompare(b.text));
     out.push('', title, ...rows.map((r) => '  ' + r.text));
   };
-  sect('Safe to fix, no breaking change:  npm audit fix  (then run your tests and build)', groups.safe);
+  sect('Safe to fix, no breaking change:  npm audit fix  (then run the unit tests, e2e tests and build)', groups.safe);
   if (groups.major.length) {
     const by = new Map();
     for (const r of groups.major) { const g = by.get(r.fix) || []; g.push(r); by.set(r.fix, g); }
-    out.push('', 'Needs a MAJOR upgrade, may break the UI or services. One at a time: read its migration guide, then run tests and build. Never npm audit fix --force');
+    out.push('', 'Needs a MAJOR upgrade, may break the UI or services. One at a time: read its migration guide, then run the unit tests, e2e tests and build. Never npm audit fix --force');
     for (const [fix, rows] of [...by].sort((a, b) => Math.min(...a[1].map((r) => RANK[r.sev] ?? 9)) - Math.min(...b[1].map((r) => RANK[r.sev] ?? 9)) || b[1].length - a[1].length)) {
       rows.sort((a, b) => (RANK[a.sev] ?? 9) - (RANK[b.sev] ?? 9));
       const worst = rows.filter((r) => (RANK[r.sev] ?? 9) <= 1);
