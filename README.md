@@ -4,16 +4,18 @@ A free, local helper for developers. It does the cheap work on your own machine 
 (Claude, Copilot, ChatGPT…) uses fewer tokens.
 
 - **Runs only on your machine.** No server, no account, no telemetry. Your code and your AI keys never leave it.
-- **Installs like any library.** `npm i -g tokenlite` or `pip install tokenlite`. No admin rights, no extra apps.
+- **Installs like any library.** `npm i -g tokenlite` or `pip install tokenlite`, and that is all: no dependencies,
+  no model download, no network access, no admin rights, no extra apps.
 - **Open source**, Apache-2.0.
 
 ## Install
 
     npm i -g tokenlite          # for yourself, works in every project
-    npm i -D tokenlite          # for a team: everyone gets the same version (CI: npm ci --omit=optional)
+    npm i -D tokenlite          # for a team: everyone gets the same version
+    pip install tokenlite       # Python 3.10+: same commands, same output
     npx tokenlite doctor        # try it without installing
 
-## Commands (no model needed)
+## Commands
 
 | Command | What it does | Typical saving |
 |---|---|---|
@@ -28,35 +30,14 @@ A free, local helper for developers. It does the cheap work on your own machine 
 
 Savings measured on real projects; yours will vary. `tokenlite stats` shows your own numbers.
 
-## With the optional local model
-
-| Command | What it does |
-|---|---|
-| `tokenlite setup` | Downloads the small local model once (491 MB, checksum-pinned) |
-| `tokenlite ask "..."` | Asks the local model, free and offline |
-| `tokenlite commit-msg` | Writes a commit message for your staged changes, locally |
-
-## The local model
-
-v0.1 uses **Qwen2.5-Coder-0.5B-Instruct** (Q4_K_M, 491 MB, Apache-2.0), pinned to one exact file and
-checked with SHA-256 before use. It is downloaded once from huggingface.co by `tokenlite setup` and then works offline.
-The Node engine is [node-llama-cpp](https://github.com/withcatai/node-llama-cpp), installed from npm with
-prebuilt binaries (Metal, CUDA, Vulkan or CPU). In Python the model is optional in v0.1:
-`pip install "tokenlite[local]"`.
-
 ## For IT and security teams
 
-- No network access except the one pinned model download, and `doctor`'s reachability check.
+- No network access at all, no dependencies, no downloads after install.
 - No background service, no open ports, no admin rights. It writes only to `~/.tokenlite`, plus the project files `tokenlite init` lists when you run it.
 - Usage stats stay in `~/.tokenlite/stats.jsonl` on the machine.
 - Releases are built in public GitHub Actions with npm provenance and PyPI trusted publishing.
 
-## Python package
-
-`pip install tokenlite` currently offers `trim`, `stats` and `doctor` (v0.1). The new commands come to Python once
-the Node version has settled.
-
 ## Roadmap
 
 - Next: specialists that do small tasks on their own, checked by your tests, and ask your paid AI only when stuck (Python first, then Angular).
-- Later: more languages; Python package catches up with Node.
+- Later: more languages.

@@ -5,7 +5,7 @@ All help is welcome: bug reports, new log patterns for `trim`, tests, docs, and 
 
 ## Ground rules
 - Everything must run on the developer's own machine. No telemetry, no servers, no accounts.
-- No new network access except pinned, checksum-verified downloads.
+- No network access and no runtime dependencies.
 - Keep the core free of dependencies; anything heavy goes behind an optional install.
 - Never add code or data you do not have the right to share.
 

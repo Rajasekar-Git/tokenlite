@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 // tokenlite: a free local helper that saves paid-AI tokens. Everything runs on this machine.
-// Network is used only by `setup` (one pinned model file from huggingface.co) and the reachability check in `doctor`.
+// No network access at all, no model, no extra packages: plain `npm i tokenlite` is the whole install.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { trimLog, estimateTokens } from '../src/trim.js';
 import { record, summary } from '../src/stats.js';
-import { MODEL, modelPath } from '../src/paths.js';
-import { hasModel, download, loadEngine, ask } from '../src/model.js';
 import { buildMap } from '../src/map.js';
 import { pack } from '../src/pack.js';
 import { compactDiff } from '../src/diff.js';
 import { plan, apply } from '../src/init.js';
 import { listFiles, readText } from '../src/files.js';
+import { execFileSync } from 'node:child_process';
+
+const execGit = (a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 
 const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version;
 const [cmd, ...rest] = process.argv.slice(2);
@@ -23,13 +23,13 @@ const saved = (r) => `~${r.before} -> ~${r.after} tokens (${r.before ? Math.max(
 
 const readStdin = async () => {
   if (process.stdin.isTTY) return '';
+  process.stdin.setEncoding('utf8');                     // decode across chunks, so split UTF-8 characters stay whole
   let s = ''; for await (const c of process.stdin) s += c; return s;
 };
 
 const HELP = `tokenlite ${VERSION}: free local helper that saves paid-AI tokens
 
   tokenlite doctor            check that everything works on this machine (and is not blocked)
-  tokenlite setup             download the small local model once (${Math.round(MODEL.size / 1e6)} MB, checksum-pinned)
   tokenlite init              one-time per project: tell AI tools what to skip and to answer briefly
   <cmd> | tokenlite trim      shrink a build/test log to the errors that matter (groups repeats)
   tokenlite map [folder]      one-page map of files, classes and functions, instead of opening them all
@@ -38,63 +38,28 @@ const HELP = `tokenlite ${VERSION}: free local helper that saves paid-AI tokens
   tokenlite count [paths]     how many tokens these files would cost an AI
   tokenlite stats             tokens saved this week
 
-  With the optional local model (tokenlite setup):
-  tokenlite ask "question"    ask the local model (free, offline)
-  tokenlite commit-msg        write a commit message for your staged changes, locally
-
 Nothing is sent anywhere. Your code and your AI keys never leave this machine.`;
 
-async function doctor() {
+function doctor() {
   const rows = [];
   const add = (name, ok, info) => rows.push({ name, ok, info });
   const major = +process.versions.node.split('.')[0];
   add('Node.js 20 or newer', major >= 20, process.versions.node);
-  add('Log trimming (no model needed)', trimLog('ok\nError: x\n').after > 0, 'built in');
-  let engine = false;
-  try {
-    const { llama } = await loadEngine();
-    engine = true;
-    add('Local engine (node-llama-cpp)', true, `GPU: ${llama.gpu || 'none, CPU only'}`);
-  } catch (e) { add('Local engine (node-llama-cpp)', false, e.message.slice(0, 120)); }
-  if (!hasModel()) {
-    try {
-      const r = await fetch(MODEL.url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(15000) });
-      add('Model download reachable (huggingface.co)', r.ok ? true : 'optional', r.ok ? 'reachable; run  tokenlite setup' : `HTTP ${r.status}`);
-    } catch (e) {
-      add('Model download reachable (huggingface.co)', 'optional', `blocked or offline (${e.cause?.code || e.message}). `
-        + 'On a work network this is usually company policy: ask IT, do not work around it. Everything except ask/commit-msg works without the model');
-    }
-  } else add('Local model', true, modelPath());
-  if (engine && hasModel()) {
-    const t = Date.now();
-    try {
-      const a = await ask('Reply with the single word: ready', { maxTokens: 8 });
-      add('Local answer', /ready/i.test(a), `${((Date.now() - t) / 1000).toFixed(1)} s`);
-    } catch (e) { add('Local answer', false, e.message.slice(0, 120)); }
-  }
+  add('Log trimming', trimLog('ok\nError: x\n').after > 0, 'built in');
+  let git = false;
+  try { git = /git version/.test(execGit(['--version'])); } catch { /* not installed */ }
+  add('git (for map, count and diff in repos)', git ? true : 'optional', git ? 'found' : 'not found: map and count still work by walking folders; diff needs git');
   if (flag('--json')) return console.log(JSON.stringify({ version: VERSION, platform: `${process.platform}-${process.arch}`, checks: rows }, null, 2));
   console.log(`tokenlite ${VERSION} on ${process.platform}-${process.arch}\n`);
   for (const r of rows) console.log(`${r.ok === 'optional' ? 'SKIP' : r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.info ? `  (${r.info})` : ''}`);
   const bad = rows.filter((r) => !r.ok).length;
-  const skip = rows.filter((r) => r.ok === 'optional').length;
-  console.log(bad ? `\n${bad} check(s) failed. trim, map, pack, diff, count and init still work without the model.`
-    : skip ? '\nReady. The optional local model is not available here; everything else works.' : '\nAll good.');
+  console.log(bad ? `\n${bad} check(s) failed.` : '\nReady. No downloads, no network, nothing leaves this machine.');
   process.exitCode = bad ? 1 : 0;
 }
 
 async function main() {
   switch (cmd) {
     case 'doctor': return doctor();
-    case 'setup': {
-      if (hasModel()) return console.log('Model already installed: ' + modelPath());
-      console.log(`Downloading ${MODEL.name}, ${Math.round(MODEL.size / 1e6)} MB, from huggingface.co ...`);
-      let lastPct = -1;
-      await download((got, total) => {
-        const p = Math.floor((got / total) * 100);
-        if (p !== lastPct && p % 5 === 0) { lastPct = p; process.stdout.write(`\r${p}%`); }
-      });
-      return console.log('\nVerified (SHA-256) and installed. Try:  tokenlite doctor');
-    }
     case 'trim': {
       const input = args[0] ? fs.readFileSync(args[0], 'utf8') : await readStdin();
       if (!input) return console.error('Pipe a log in, e.g.:  npm test 2>&1 | tokenlite trim');
@@ -102,20 +67,6 @@ async function main() {
       record('trim', r.before, r.after);
       console.log(r.text);
       return console.error(`\n[tokenlite] ${saved(r)}`);
-    }
-    case 'ask': {
-      const q = args.join(' ') || (await readStdin());
-      if (!q) return console.error('Usage: tokenlite ask "your question"');
-      const a = await ask(q);
-      record('local', estimateTokens(q) + estimateTokens(a), 0);
-      return console.log(a);
-    }
-    case 'commit-msg': {
-      const diff = execFileSync('git', ['diff', '--staged'], { encoding: 'utf8', maxBuffer: 20e6 });
-      if (!diff.trim()) return console.error('Nothing staged. Run  git add  first.');
-      const a = await ask('Write a one-line conventional commit message (max 72 chars) for this diff. Reply with the message only.\n\n' + diff.slice(0, 12000), { maxTokens: 40 });
-      record('local', estimateTokens(diff.slice(0, 12000)) + estimateTokens(a), 0);
-      return console.log(a.trim().split('\n')[0]);
     }
     case 'init': {
       const steps = plan();
@@ -134,7 +85,8 @@ async function main() {
       }
       record('map', r.before, r.after);
       console.log(r.text);
-      return console.error(`\n[tokenlite] ${r.files} files mapped. Reading them all: ${saved(r)}`);
+      if (r.after >= r.before) return console.error(`\n[tokenlite] These files are already small (~${r.before} tokens): just read them.`);
+      return console.error(`\n[tokenlite] ${r.files} file${r.files === 1 ? '' : 's'} mapped. Reading them all: ${saved(r)}`);
     }
     case 'pack': {
       const r = pack(args, { budget: +opt('budget', 8000) });
@@ -164,7 +116,7 @@ async function main() {
     }
     case 'stats': {
       const s = summary(7);
-      return console.log(`Last 7 days: ${s.count} uses, ~${s.saved} tokens trimmed, ~${s.local} tokens of work done locally (free).`);
+      return console.log(`Last 7 days: ${s.count} uses, ~${s.saved} tokens saved.`);
     }
     case '--version': case '-v': return console.log(VERSION);
     default: return console.log(HELP);

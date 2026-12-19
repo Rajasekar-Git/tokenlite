@@ -36,7 +36,7 @@ export function trimLog(text, { context = 3, maxLines = 200 } = {}) {
   });
   if (keep.size === 0) {                                       // no errors: keep the head and the tail
     lines.slice(0, 20).forEach((_, i) => keep.add(i));
-    lines.slice(-40).forEach((_, i) => keep.add(lines.length - 40 + i));
+    lines.slice(-40).forEach((_, i, tail) => keep.add(lines.length - tail.length + i));
   }
   const out = [];
   const repeated = [...groups.values()].filter((g) => g.count > KEEP_EACH).sort((a, b) => b.count - a.count);

@@ -18,9 +18,6 @@
   "engines": {
     "node": ">=20"
   },
-  "optionalDependencies": {
-    "node-llama-cpp": "3.22.4"
-  },
   "keywords": [
     "ai",
     "llm",

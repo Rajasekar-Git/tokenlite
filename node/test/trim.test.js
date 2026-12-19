@@ -26,4 +26,6 @@ test('a log without errors keeps head and tail', () => {
   assert.match(r.text, /line 0/);
   assert.match(r.text, /line 299/);
   assert.doesNotMatch(r.text, /line 150\n/);
+  const short = Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n');
+  assert.match(trimLog(short).text, /line 29/);
 });

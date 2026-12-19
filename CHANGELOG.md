@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (Node 0.3.0 / Python 0.3.0)
+- Plain install only: no model, no optional engine, no network access, no runtime dependencies. Removed `setup`, `ask`
+  and `commit-msg` (they needed a model download that many company networks block).
+- Python catches up with Node: `map`, `pack`, `diff`, `count`, `init`, same flags and the same output.
+- `trim`: short logs without errors keep their last lines; piped non-English text no longer garbles.
+- `map`: says when the files are already small instead of showing a bigger "map".
+- `doctor`: checks Node/Python, trimming and git only.
+
 ## 0.2.3 (Node)
 - `map`: output grouped by folder; test, spec, config and empty files are hidden (with a note); clearer advice when over the limit.
 - `trim`: keeps Jest/Karma failures (✕, ●, Expected/Received), drops build progress lines, cleaner messages in the repeated-errors summary.

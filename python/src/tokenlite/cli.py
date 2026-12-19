@@ -1,94 +1,211 @@
 """tokenlite: a free local helper that saves paid-AI tokens. Everything runs on this machine.
-v0.1 for Python: log trimming, stats and the doctor check need nothing but Python itself.
-The local model is optional (pip install "tokenlite[local]") and is reported by `tokenlite doctor`."""
+Same commands, flags and output as the Node version. Nothing here needs more than Python itself:
+no network access, no model, no extra packages. Plain `pip install tokenlite` is the whole install."""
 import json
 import os
 import platform
+import re
 import sys
-import time
-import urllib.request
+import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import __version__
-from .trim import trim_log
+from .diff import compact_diff
+from .files import list_files, read_text
+from .init import apply, plan
+from .map import build_map
+from .pack import js_round, pack
+from .trim import estimate_tokens, trim_log
 
 HOME = Path(os.environ.get("TOKENLITE_HOME", Path.home() / ".tokenlite"))
 STATS = HOME / "stats.jsonl"
-MODEL_URL = ("https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/"
-             "ebb2015119c907b064c512bf053e945850b5875f/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf")
 
 HELP = f"""tokenlite {__version__}: free local helper that saves paid-AI tokens
 
   tokenlite doctor            check that everything works on this machine (and is not blocked)
-  <cmd> | tokenlite trim      shrink a build/test log to the parts that matter, before you paste it to an AI
+  tokenlite init              one-time per project: tell AI tools what to skip and to answer briefly
+  <cmd> | tokenlite trim      shrink a build/test log to the errors that matter (groups repeats)
+  tokenlite map [folder]      one-page map of files, classes and functions, instead of opening them all
+  tokenlite pack <paths>      bundle just the files a task needs, comments stripped  [--budget=8000]
+  tokenlite diff              compact staged diff: no lockfiles, build output or whitespace  [--all, --base=main]
+  tokenlite count [paths]     how many tokens these files would cost an AI
   tokenlite stats             tokens saved this week
 
 Nothing is sent anywhere. Your code and your AI keys never leave this machine."""
 
 
 def record(kind, before, after):
+    """Local only: a line per action in ~/.tokenlite/stats.jsonl (same format as Node). Never sent anywhere."""
     HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with open(STATS, "a") as f:
-        f.write(json.dumps({"t": time.time(), "kind": kind, "before": before, "after": after}) + "\n")
+    t = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    fd = os.open(STATS, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    with open(fd, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"t": t, "kind": kind, "before": before, "after": after}, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+def _when(t):
+    if isinstance(t, (int, float)):            # older Python versions wrote epoch seconds
+        return datetime.fromtimestamp(t, timezone.utc)
+    return datetime.fromisoformat(t.replace("Z", "+00:00"))
+
+
+def summary(days=7):
+    count = saved = local = 0
+    if not STATS.exists():
+        return {"count": 0, "saved": 0, "local": 0}
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    for line in STATS.read_text(encoding="utf-8", errors="replace").split("\n"):
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+            if _when(r["t"]) < since:
+                continue
+            count += 1
+            if r["kind"] == "local":
+                local += r["before"]
+            else:
+                saved += max(0, r["before"] - r["after"])
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError, OSError):
+            continue                           # skip a broken line
+    return {"count": count, "saved": saved, "local": local}
+
+
+def saved_text(r):
+    pct = max(0, js_round((1 - r["after"] / r["before"]) * 100)) if r["before"] else 0
+    return f"~{r['before']} -> ~{r['after']} tokens ({pct}% smaller)"
+
+
+def num(s, default):
+    """Reads a number flag the way Node's +value does, keeping whole numbers whole."""
+    if s is None:
+        return default
+    try:
+        v = float(s)
+    except ValueError:
+        return float("nan")
+    return int(v) if v.is_integer() else v
+
+
+def err(*a):
+    print(*a, file=sys.stderr)
 
 
 def doctor(as_json=False):
     rows = []
     add = lambda n, ok, info="": rows.append({"name": n, "ok": ok if ok == "optional" else bool(ok), "info": info})
     add("Python 3.10 or newer", sys.version_info >= (3, 10), platform.python_version())
-    add("Log trimming (no model needed)", trim_log("ok\nError: x\n")["after"] > 0, "built in")
+    add("Log trimming", trim_log("ok\nError: x\n")["after"] > 0, "built in")
     try:
-        import llama_cpp  # noqa: F401  (optional extra)
-        add("Local engine (llama-cpp-python)", True, "installed")
-    except Exception as e:  # not installed, or blocked
-        add("Local engine (llama-cpp-python)", "optional", "optional, not installed: " + str(e)[:80])
-    try:
-        req = urllib.request.Request(MODEL_URL, method="HEAD")
-        with urllib.request.urlopen(req, timeout=15) as r:
-            add("Model download reachable (huggingface.co)", r.status < 400, "reachable")
-    except Exception as e:
-        add("Model download reachable (huggingface.co)", "optional", "blocked or offline. On a work network this is usually company policy: ask IT, do not work around it. trim and stats work without it")
+        git = "git version" in subprocess.run(["git", "--version"], capture_output=True, text=True).stdout
+    except OSError:
+        git = False
+    add("git (for map, count and diff in repos)", True if git else "optional",
+        "found" if git else "not found: map and count still work by walking folders; diff needs git")
     if as_json:
         print(json.dumps({"version": __version__, "platform": f"{sys.platform}-{platform.machine()}", "checks": rows}, indent=2))
-    else:
-        print(f"tokenlite {__version__} on {sys.platform}-{platform.machine()}\n")
-        for r in rows:
-            print(f"{'SKIP' if r['ok'] == 'optional' else 'PASS' if r['ok'] else 'FAIL'}  {r['name']}" + (f"  ({r['info']})" if r["info"] else ""))
-        print("\nReady." if all(r["ok"] for r in rows) else "\nSome checks failed.")
-    return 0 if all(r["ok"] for r in rows[:2]) else 1   # the core must pass; the model parts are optional in v0.1
+        return 0
+    print(f"tokenlite {__version__} on {sys.platform}-{platform.machine()}\n")
+    for r in rows:
+        print(f"{'SKIP' if r['ok'] == 'optional' else 'PASS' if r['ok'] else 'FAIL'}  {r['name']}" + (f"  ({r['info']})" if r["info"] else ""))
+    bad = sum(1 for r in rows if not r["ok"])
+    print(f"\n{bad} check(s) failed." if bad else "\nReady. No downloads, no network, nothing leaves this machine.")
+    return 1 if bad else 0
+
+
+def _read_input(args):
+    if args:
+        with open(args[0], encoding="utf-8", errors="replace", newline="") as fh:
+            return fh.read()
+    if sys.stdin is None or sys.stdin.isatty():
+        return ""
+    return sys.stdin.buffer.read().decode("utf-8", "replace")   # raw bytes: keep \r progress lines as they are
+
+
+def run(cmd, rest):
+    flag = lambda f: f in rest
+    args = [a for a in rest if not a.startswith("--")]
+    opt = lambda name, default: next((a.split("=")[1] for a in rest if a.startswith(f"--{name}=")), default)
+
+    if cmd == "doctor":
+        return doctor(flag("--json"))
+    if cmd == "trim":
+        text = _read_input(args)
+        if not text:
+            return err("Pipe a log in, e.g.:  npm test 2>&1 | tokenlite trim")
+        r = trim_log(text)
+        record("trim", r["before"], r["after"])
+        print(r["text"])
+        return err(f"\n[tokenlite] {saved_text(r)}")
+    if cmd == "init":
+        steps, dry = plan(), flag("--dry-run")
+        if not dry:
+            apply(steps)
+        for st in steps:
+            state = ("would update" if dry else "created" if st["old"] is None else "updated") if st["changed"] else "unchanged"
+            note = f"  ({st['note']})" if st.get("note") else ""
+            print(f"{state}  {os.path.relpath(st['file'])}{note}")
+        return print("\nDry run: nothing written." if dry else "\nDone. Commit these files so your whole team gets them.")
+    if cmd == "map":
+        r = build_map(args or ["."], max_tokens=num(opt("max", None), 2000))
+        if not r["files"]:
+            tops = {}
+            for f in list_files(["."]):
+                if re.search(r"\.(tsx?|jsx?|mjs|py)$", f) and "/" in f:
+                    top = f.split("/")[0]
+                    tops[top] = tops.get(top, 0) + 1
+            tips = [f"  tokenlite map {d}    ({n} code files)" for d, n in sorted(tops.items(), key=lambda x: -x[1])[:8]]
+            return err(f"No TypeScript, JavaScript or Python files under {' '.join(args) or 'this folder'}."
+                       + ("\nTry one of these:\n" + "\n".join(tips) if tips else ""))
+        record("map", r["before"], r["after"])
+        print(r["text"])
+        if r["after"] >= r["before"]:
+            return err(f"\n[tokenlite] These files are already small (~{r['before']} tokens): just read them.")
+        return err(f"\n[tokenlite] {r['files']} file{'' if r['files'] == 1 else 's'} mapped. Reading them all: {saved_text(r)}")
+    if cmd == "pack":
+        r = pack(args, budget=num(opt("budget", None), 8000))
+        record("pack", r["before"], r["after"])
+        print(r["text"])
+        return err(f"\n[tokenlite] {r['included']} of {r['files']} files packed: {saved_text(r)}")
+    if cmd == "diff":
+        r = compact_diff(staged=not flag("--all"), base=opt("base", None))
+        if not r["files"]:
+            return err("No changes." if flag("--all") else "Nothing staged. Run  git add  first, or use  tokenlite diff --all")
+        record("diff", r["before"], r["after"])
+        print(r["text"])
+        return err(f"\n[tokenlite] {r['files']} files, {r['dropped']} left out: {saved_text(r)}")
+    if cmd == "count":
+        files = list_files(args or ["."])
+        sizes = sorted(((f, estimate_tokens(read_text(f) or "")) for f in files), key=lambda x: -x[1])
+        total, dirs = sum(t for _, t in sizes), {}
+        for f, t in sizes:
+            d = "/".join(f.split("/")[:-1][:2]) or "."
+            dirs[d] = dirs.get(d, 0) + t
+        print("By folder:")
+        for d, t in sorted(dirs.items(), key=lambda x: -x[1])[:10]:
+            print(f"{str(t).rjust(8)}  {'(top level)' if d == '.' else d + '/'}")
+        print("\nBiggest files:")
+        for f, t in sizes[:10]:
+            print(f"{str(t).rjust(8)}  {f}")
+        if len(sizes) > 10:
+            print(f"          ... {len(sizes) - 10} more files")
+        return print(f"\n~{total} tokens in {len(files)} files (node_modules, build output, lockfiles and binaries not counted).")
+    if cmd == "stats":
+        s = summary(7)
+        return print(f"Last 7 days: {s['count']} uses, ~{s['saved']} tokens saved.")
+    if cmd in ("--version", "-v"):
+        return print(__version__)
+    print(HELP)
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    cmd = argv[0] if argv else ""
-    if cmd == "doctor":
-        return doctor("--json" in argv)
-    if cmd == "trim":
-        text = Path(argv[1]).read_text(errors="replace") if len(argv) > 1 else ("" if sys.stdin.isatty() else sys.stdin.read())
-        if not text:
-            print("Pipe a log in, e.g.:  pytest 2>&1 | tokenlite trim", file=sys.stderr); return 1
-        r = trim_log(text)
-        record("trim", r["before"], r["after"])
-        print(r["text"])
-        pct = round((1 - r["after"] / r["before"]) * 100) if r["before"] else 0
-        print(f"\n[tokenlite] ~{r['before']} -> ~{r['after']} tokens ({pct}% smaller)", file=sys.stderr)
-        return 0
-    if cmd == "stats":
-        since, n, saved = time.time() - 7 * 86400, 0, 0
-        if STATS.exists():
-            for line in STATS.read_text().splitlines():
-                try:
-                    r = json.loads(line)
-                except ValueError:
-                    continue
-                if r["t"] >= since:
-                    n += 1; saved += max(0, r["before"] - r["after"])
-        print(f"Last 7 days: {n} uses, ~{saved} tokens trimmed.")
-        return 0
-    if cmd in ("--version", "-v"):
-        print(__version__); return 0
-    print(HELP)
-    return 0
+    try:
+        return run(argv[0] if argv else "", argv[1:]) or 0
+    except Exception as e:
+        err(f"tokenlite: {e}")
+        return 1
 
 
 if __name__ == "__main__":
