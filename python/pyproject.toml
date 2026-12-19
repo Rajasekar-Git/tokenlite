@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tokenlite"
-version = "0.3.0"
+version = "0.3.1"
 description = "A free local helper for developers: trims logs, maps code and shrinks diffs on your own machine, so your paid AI uses fewer tokens."
 readme = "README.md"
 requires-python = ">=3.10"

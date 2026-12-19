@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (Node and Python)
 - `init` rules: follow lint, style and official framework best practices (no deprecated APIs); check the latest
   stable version, changelog and deprecations before adding or upgrading a package.
 - New `audit`: short `npm audit --json` report, split into safe fixes, major upgrades (grouped by the upgrade that
