@@ -1,6 +1,6 @@
 {
   "name": "tokenlite",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Free local helper that cuts paid-AI tokens: trims logs, maps your project, packs only the files a task needs, compact diffs. Runs on your machine, no account, no telemetry.",
   "type": "module",
   "bin": {

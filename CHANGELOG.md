@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3 (Node)
+- `map`: output grouped by folder; test, spec, config and empty files are hidden (with a note); clearer advice when over the limit.
+- `trim`: keeps Jest/Karma failures (✕, ●, Expected/Received), drops build progress lines, cleaner messages in the repeated-errors summary.
+- Quality benchmarks on realistic Angular, Jest, pytest and ESLint logs (81-95% smaller, key lines kept).
+- `SECURITY.md`: what tokenlite does and doesn't do, for IT teams.
+
 ## 0.2.2 (Node) / 0.1.1 (Python)
 - `map`: suggests real folders when the one you name has no code.
 - `count`: totals by folder, then the biggest files.
