@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (Node 0.3.0 / Python 0.3.0)
+## 0.3.0 (Node and Python)
 - Plain install only: no model, no optional engine, no network access, no runtime dependencies. Removed `setup`, `ask`
   and `commit-msg` (they needed a model download that many company networks block).
 - Python catches up with Node: `map`, `pack`, `diff`, `count`, `init`, same flags and the same output.
