@@ -16,7 +16,9 @@ export const RULES = `## Saving tokens (tokenlite)
 - Fixing npm audit or Sonar issues: start from \`npm audit --json | npx tokenlite audit\` or \`npx tokenlite sonar issues.json\`.
   Make the smallest change that keeps behaviour, UI and APIs the same. Never run \`npm audit fix --force\`; do major
   upgrades one package at a time. After each fix run the unit tests, lint, build and the e2e tests; stop if anything fails.
-- A change is done only when the unit tests and the e2e tests (Playwright, Cypress or the project's own) pass.`;
+- A change is done only when the unit tests and the e2e tests (Playwright, Cypress or the project's own) pass.
+- Follow the project's lint rules and style, and the framework's official best practices (Angular style guide, PEP 8, OWASP for security). Do not use deprecated APIs.
+- Before adding or upgrading a package, check its latest stable version, changelog and deprecation notices; prefer maintained, widely used packages and keep versions pinned in the lockfile.`;
 
 const START = 'tokenlite:start', END = 'tokenlite:end';
 

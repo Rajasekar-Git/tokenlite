@@ -13,6 +13,9 @@ A free, local helper for developers. It does the cheap work on your own machine 
     npm i -g tokenlite          # for yourself, works in every project
     npm i -D tokenlite          # for a team: everyone gets the same version
     pip install tokenlite       # Python 3.10+: same commands, same output
+
+Updates: `npm outdated -g tokenlite` or `pip list --outdated` shows a newer version; `npm i -g tokenlite@latest` or
+`pip install -U tokenlite` installs it. (tokenlite itself never checks online.)
     npx tokenlite doctor        # try it without installing
 
 ## Commands
