@@ -3,8 +3,8 @@
 import { listFiles, readText } from './files.js';
 import { estimateTokens } from './trim.js';
 
-const TS = /\.(ts|tsx|js|jsx|mjs|cjs)$/i;
-const PY = /\.py$/i;
+export const TS = /\.(ts|tsx|js|jsx|mjs|cjs)$/i;
+export const PY = /\.py$/i;
 
 function tsSymbols(src) {
   const out = [];

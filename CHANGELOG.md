@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (Node and Python)
+- `pack --focus=<names or words>`: when a Python or TypeScript/JavaScript file is over its share of the budget, keep
+  its imports/module header, every function, method or class whose name matches or whose body mentions a focus word
+  whole (plus the same-file functions they call, if there is room), and show the rest as one-line signatures in
+  their place (`# … 12 outlined (not focused) …`), instead of only the start of the file. Python functions holding
+  several functions (`def register(app):` with route handlers inside) are split like classes. If nothing matches,
+  the head cut stays and the header line says so. Other files keep the head cut. Without `--focus` the output is
+  unchanged.
+- `pack --focus-from=task.md`: focus words taken from a task text: `backticked` names, snake_case and camelCase
+  words, and the name in `module.name` (these match names and bodies, like `--focus`); plus the text's plain words
+  of 4+ letters (common words left out), which match names only: "week" keeps `week()`, `week_sheet`, `weekSheet`.
+
 ## 0.3.1 (Node and Python)
 - `init` rules: follow lint, style and official framework best practices (no deprecated APIs); check the latest
   stable version, changelog and deprecations before adding or upgrading a package.

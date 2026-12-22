@@ -25,7 +25,7 @@ Updates: `npm outdated -g tokenlite` or `pip list --outdated` shows a newer vers
 | `tokenlite init` | One-time per project: tells Claude Code, Cursor, Copilot and Aider to skip `node_modules`, build output and lockfiles, and to answer with small diffs instead of whole files | every request |
 | `npm test 2>&1 \| tokenlite trim` | Shrinks a build/test log to the errors that matter; groups the same error repeated across files (`40× TS2304 … (40 files)`); always keeps the test summary | 80–98% |
 | `tokenlite map [folder]` | One-page map of files, classes, functions and Angular components/services, so the AI need not open every file | 95–99% |
-| `tokenlite pack <paths> [--budget=8000]` | Bundles just the files a task needs, comments stripped; files over budget appear as outlines | 50–90% |
+| `tokenlite pack <paths> [--budget=8000] [--focus=names \| --focus-from=task.md]` | Bundles just the files a task needs, comments stripped; files over budget appear as outlines. With `--focus`, a Python/TS/JS file over budget keeps the functions that name or mention those words (and what they call) whole, the rest as one-line signatures, instead of only its start; `--focus-from` takes them from a task text (`backticked`, snake_case, camelCase and module.name names; plain words only match function names) | 50–90% |
 | `tokenlite diff [--all] [--base=main]` | Compact git diff: no lockfiles, build output, minified files or whitespace-only changes | depends on the change |
 | `tokenlite count [paths]` | How many tokens these files would cost an AI | – |
 | `npm audit --json \| tokenlite audit` | Vulnerable packages in three groups: safe fixes (`npm audit fix`), major upgrades that may break the app (grouped by the upgrade that fixes them), and no fix yet | 90–97% |

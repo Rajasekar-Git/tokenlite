@@ -7,6 +7,7 @@ import { trimLog, estimateTokens } from '../src/trim.js';
 import { record, summary } from '../src/stats.js';
 import { buildMap } from '../src/map.js';
 import { pack } from '../src/pack.js';
+import { parseFocus, focusFromText, plainWords } from '../src/focus.js';
 import { compactDiff } from '../src/diff.js';
 import { plan, apply } from '../src/init.js';
 import { listFiles, readText } from '../src/files.js';
@@ -36,6 +37,7 @@ const HELP = `tokenlite ${VERSION}: free local helper that saves paid-AI tokens
   <cmd> | tokenlite trim      shrink a build/test log to the errors that matter (groups repeats)
   tokenlite map [folder]      one-page map of files, classes and functions, instead of opening them all
   tokenlite pack <paths>      bundle just the files a task needs, comments stripped  [--budget=8000]
+                              [--focus=name,word | --focus-from=task.md] keep those functions whole
   tokenlite diff              compact staged diff: no lockfiles, build output or whitespace  [--all, --base=main]
   tokenlite count [paths]     how many tokens these files would cost an AI
   npm audit --json | tokenlite audit   vulnerable packages: safe fixes vs breaking (major) upgrades
@@ -93,7 +95,13 @@ async function main() {
       return console.error(`\n[tokenlite] ${r.files} file${r.files === 1 ? '' : 's'} mapped. Reading them all: ${saved(r)}`);
     }
     case 'pack': {
-      const r = pack(args, { budget: +opt('budget', 8000) });
+      let focus = parseFocus(opt('focus', '')), names = [];
+      if (opt('focus-from', null)) {
+        const task = fs.readFileSync(opt('focus-from', null), 'utf8');
+        focus = parseFocus([...focus, ...focusFromText(task)].join(' '));
+        names = plainWords(task, focus);
+      }
+      const r = pack(args, { budget: +opt('budget', 8000), focus, names });
       record('pack', r.before, r.after);
       console.log(r.text);
       return console.error(`\n[tokenlite] ${r.included} of ${r.files} files packed: ${saved(r)}`);

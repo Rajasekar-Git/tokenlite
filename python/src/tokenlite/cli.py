@@ -14,6 +14,7 @@ from . import __version__
 from .audit import compact_audit
 from .diff import compact_diff
 from .files import list_files, read_text
+from .focus import focus_from_text, parse_focus, plain_words
 from .init import apply, plan
 from .map import build_map
 from .pack import js_round, pack
@@ -30,6 +31,7 @@ HELP = f"""tokenlite {__version__}: free local helper that saves paid-AI tokens
   <cmd> | tokenlite trim      shrink a build/test log to the errors that matter (groups repeats)
   tokenlite map [folder]      one-page map of files, classes and functions, instead of opening them all
   tokenlite pack <paths>      bundle just the files a task needs, comments stripped  [--budget=8000]
+                              [--focus=name,word | --focus-from=task.md] keep those functions whole
   tokenlite diff              compact staged diff: no lockfiles, build output or whitespace  [--all, --base=main]
   tokenlite count [paths]     how many tokens these files would cost an AI
   npm audit --json | tokenlite audit   vulnerable packages: safe fixes vs breaking (major) upgrades
@@ -179,7 +181,12 @@ def run(cmd, rest):
             return err(f"\n[tokenlite] These files are already small (~{r['before']} tokens): just read them.")
         return err(f"\n[tokenlite] {r['files']} file{'' if r['files'] == 1 else 's'} mapped. Reading them all: {saved_text(r)}")
     if cmd == "pack":
-        r = pack(args, budget=num(opt("budget", None), 8000))
+        focus, names = parse_focus(opt("focus", "")), []
+        if opt("focus-from", None):
+            task = _read_file(opt("focus-from", None))
+            focus = parse_focus(" ".join(focus + focus_from_text(task)))
+            names = plain_words(task, focus)
+        r = pack(args, budget=num(opt("budget", None), 8000), focus=focus, names=names)
         record("pack", r["before"], r["after"])
         print(r["text"])
         return err(f"\n[tokenlite] {r['included']} of {r['files']} files packed: {saved_text(r)}")
