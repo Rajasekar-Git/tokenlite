@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 (Node and Python)
+- New `run -- <cmd...>`: runs a command without a shell (Windows `.cmd`/`.bat` shims such as npm, npx and ng are
+  run through cmd.exe with safe quoting), captures stdout and stderr together, prints the trimmed log and exits with
+  the command's own exit code (127 if not found, 128+n if killed by signal n).
+- New `hook`: a Claude Code PreToolUse hook. Plain test, build, lint and audit commands are rewritten to
+  `tokenlite run -- <command>` with `updatedInput`. No permission decision, so your rules and prompts still apply;
+  commands with pipes, redirects, `&&`, `;`, subshells, quotes, `--json` or watch mode are left alone, and so is
+  anything a Bash deny/ask rule could concern. It fails open.
+- `init --auto`: also merges that hook into `.claude/settings.json` (idempotent, keeps your own hooks and settings).
+- New `setup` (`--yes`, `--undo`): detects the stack, the exact test/build/lint/audit commands and the AI tools in
+  the project (Claude Code, Cursor, GitHub Copilot, OpenAI Codex, Gemini CLI, Aider, Windsurf/Devin, Continue), prints
+  a plan, asks once, and writes rules with those commands into marked sections; Claude Code also gets the hook.
+  `--undo` removes exactly what it added (recorded in `.tokenlite/setup.json`).
+- New `askpass`: when an AI tool runs `tokenlite run` (no terminal), sudo -A, git and ssh password prompts open an
+  OS password dialog that shows the command; the answer goes straight to the program and is never stored.
+
 ## 0.4.0 (Node and Python)
 - `pack --focus=<names or words>`: when a Python or TypeScript/JavaScript file is over its share of the budget, keep
   its imports/module header, every function, method or class whose name matches or whose body mentions a focus word

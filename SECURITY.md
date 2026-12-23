@@ -9,6 +9,16 @@ AI tools they already use. It runs entirely on the developer's machine.
 - Optionally (`tokenlite init`) writes a few project files that tell AI tools what to skip and to answer briefly:
   `.cursorignore`, `.aiderignore`, `.claude/settings.json`, `CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`.
   `tokenlite init --dry-run` shows the changes without writing anything.
+- Optionally (`tokenlite setup`) writes the same kind of rules for the AI tools it finds in the project, after showing
+  the plan and asking. `tokenlite setup --undo` removes them. `tokenlite setup` and `tokenlite init --auto` also add a
+  Claude Code PreToolUse hook (`tokenlite hook`) to `.claude/settings.json`.
+- `tokenlite run -- <cmd>` runs the given command (no shell) and prints its output trimmed. The hook only rewrites
+  plain test/build/lint commands to go through it; it never approves a command, so the user's permission rules and
+  prompts still apply, and it leaves alone any command a deny/ask rule could concern.
+- When `tokenlite run` has no terminal, it points `SUDO_ASKPASS`/`GIT_ASKPASS`/`SSH_ASKPASS` at `tokenlite askpass`
+  (unless already set), which shows an OS password dialog naming the command. The password goes from the dialog to
+  the program through a pipe and is never written anywhere. The launcher file in `~/.tokenlite` holds only paths.
+  This keeps passwords away from the AI; it does not make a harmful command safe.
 
 ## What it does not do
 - **No network access** in any command. It never connects anywhere.
@@ -16,7 +26,9 @@ AI tools they already use. It runs entirely on the developer's machine.
 - **No telemetry, analytics, accounts or license checks.** Usage counts stay in `~/.tokenlite/stats.jsonl`.
 - **No AI service calls.** It never sends code or prompts to any AI provider and never handles API keys.
 - **No background service, open ports, admin rights, registry or system changes.**
-- **No code execution** of project files. It reads text; it runs only `git` (for `diff`) when asked.
+- **No code execution** of project files on its own. It reads text; it runs `git` (for `diff`), and `tokenlite run`
+  runs exactly the command it is given. `tokenlite askpass` starts the OS password dialog (osascript, PowerShell,
+  zenity, kdialog or systemd-ask-password).
 
 ## Supply chain
 - Source: https://github.com/Rajasekar-Git/tokenlite

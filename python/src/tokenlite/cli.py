@@ -15,7 +15,11 @@ from .audit import compact_audit
 from .diff import compact_diff
 from .files import list_files, read_text
 from .focus import focus_from_text, parse_focus, plain_words
+from .askpass import askpass_main
+from .hook import rewrite
 from .init import apply, plan
+from .run import askpass_shim, run_command, run_env, which_win
+from .setup import apply_steps, plan_setup, plan_undo, setup_report, step_lines
 from .map import build_map
 from .pack import js_round, pack
 from .sonar import compact_sonar
@@ -27,7 +31,11 @@ STATS = HOME / "stats.jsonl"
 HELP = f"""tokenlite {__version__}: free local helper that saves paid-AI tokens
 
   tokenlite doctor            check that everything works on this machine (and is not blocked)
+  tokenlite setup             one command per project: finds your stack, test/build/lint commands and AI tools,
+                              and sets each of them up  [--yes, --undo]
   tokenlite init              one-time per project: tell AI tools what to skip and to answer briefly
+                              [--auto] also add the Claude Code hook that trims noisy commands
+  tokenlite run -- <cmd...>   run a command, print only the part of its output that matters, keep its exit code
   <cmd> | tokenlite trim      shrink a build/test log to the errors that matter (groups repeats)
   tokenlite map [folder]      one-page map of files, classes and functions, instead of opening them all
   tokenlite pack <paths>      bundle just the files a task needs, comments stripped  [--budget=8000]
@@ -37,6 +45,8 @@ HELP = f"""tokenlite {__version__}: free local helper that saves paid-AI tokens
   npm audit --json | tokenlite audit   vulnerable packages: safe fixes vs breaking (major) upgrades
   tokenlite sonar issues.json          Sonar issues grouped by rule, worst first  [--min=critical]
   tokenlite stats             tokens saved this week
+  tokenlite hook              (for Claude Code) PreToolUse hook: sends noisy Bash commands through tokenlite run
+  tokenlite askpass [prompt]  (for sudo -A, git, ssh) asks you for a password in a dialog; the AI never sees it
 
 Nothing is sent anywhere. Your code and your AI keys never leave this machine."""
 
@@ -140,6 +150,98 @@ def _read_input(args):
     return sys.stdin.buffer.read().decode("utf-8", "replace")   # raw bytes: keep \r progress lines as they are
 
 
+def _on_path(name):
+    """Where `tokenlite` can be started from: on PATH (global npm, pip, pipx) or only from this project's node_modules."""
+    if sys.platform == "win32":
+        return bool(which_win(name))
+    for d in (os.environ.get("PATH") or "").split(os.pathsep):
+        f = os.path.join(d, name)
+        if d and os.path.isfile(f) and os.access(f, os.X_OK):
+            return True
+    return False
+
+
+def _detect_via(root, opt):
+    v = opt("via", None)
+    if v is not None:
+        return ("npx" if v == "npx" else ""), False
+    if _on_path("tokenlite"):
+        return "", False
+    if os.path.exists(os.path.join(root, "node_modules", ".bin", "tokenlite")):
+        return "npx", False
+    return "", True
+
+
+NOT_ON_PATH = ("Note: `tokenlite` is not on PATH here. Install it (npm i -g tokenlite, or pipx install tokenlite) so the hook and the\n"
+               "commands work. Until then the hook fails harmlessly and commands run as usual.")
+
+
+def _tty():
+    return bool(sys.stdin and sys.stdin.isatty() and sys.stdout and sys.stdout.isatty())
+
+
+def setup(rest, opt):
+    root, undo = os.getcwd(), "--undo" in rest
+    via, warn = _detect_via(root, opt)
+    p = plan_undo(root) if undo else plan_setup(root, via=via)
+    if undo:
+        lines = step_lines(root, p["steps"])
+        print("\n".join(["tokenlite setup --undo", "", "Plan:"] + (lines or ["  nothing to remove"])))
+    else:
+        print(f"tokenlite setup\n\n{setup_report(root, p)}")
+    if not any(s["changed"] for s in p["steps"]):
+        return 0
+    if "--yes" not in rest:
+        if not _tty():
+            print(f"\nNothing written (no terminal to ask). Run  tokenlite setup{' --undo' if undo else ''} --yes  to apply.")
+            return 0
+        try:
+            answer = input("\nApply? [y/N] ")
+        except EOFError:
+            answer = ""
+        if not re.match(r"^y(es)?$", answer.strip(), re.I):
+            print("Nothing written.")
+            return 0
+    apply_steps(root, p["steps"], p.get("dirs") or [])
+    print("\nDone: everything setup added is removed." if undo else "\nDone. Commit these files so your whole team gets them.")
+    if not undo and warn:
+        print(f"\n{NOT_ON_PATH}")
+    return 0
+
+
+def run_cmd(argv):
+    if not argv:
+        err("Usage: tokenlite run -- <command> [args...]   e.g.  tokenlite run -- npm test")
+        return 2
+    r = run_command(argv, env=run_env(argv, shim=lambda: askpass_shim(HOME)))
+    if r["missing"]:
+        err(f"tokenlite: command not found: {argv[0]}")
+        return 127
+    if r["output"]:
+        t = trim_log(r["output"])
+        out = t["text"] if t["text"].endswith("\n") else t["text"] + "\n"
+        sys.stdout.flush()
+        sys.stdout.buffer.write(out.encode("utf-8"))
+        sys.stdout.flush()
+        if t["after"] < t["before"]:
+            record("run", t["before"], t["after"])
+            err(f"\n[tokenlite] {saved_text(t)}. Run the command without tokenlite to see all of it.")
+    return r["code"]
+
+
+def hook(opt):
+    """Fails open: any problem means no output and exit 0."""
+    try:
+        text = "" if sys.stdin is None or sys.stdin.isatty() else sys.stdin.buffer.read().decode("utf-8", "replace")
+        out = rewrite(text, via=opt("via", ""))
+        if out:
+            sys.stdout.buffer.write((out + "\n").encode("utf-8"))
+            sys.stdout.flush()
+    except Exception:
+        pass
+    return 0
+
+
 def run(cmd, rest):
     flag = lambda f: f in rest
     args = [a for a in rest if not a.startswith("--")]
@@ -155,15 +257,27 @@ def run(cmd, rest):
         record("trim", r["before"], r["after"])
         print(r["text"])
         return err(f"\n[tokenlite] {saved_text(r)}")
+    if cmd == "setup":
+        return setup(rest, opt)
+    if cmd == "run":
+        return run_cmd(rest[rest.index("--") + 1:] if "--" in rest else rest)
+    if cmd == "hook":
+        return hook(opt)
+    if cmd == "askpass":
+        return askpass_main(rest)
     if cmd == "init":
-        steps, dry = plan(), flag("--dry-run")
+        auto = flag("--auto")
+        steps, dry = plan(auto=auto, via=_detect_via(os.getcwd(), opt)[0] if auto else ""), flag("--dry-run")
         if not dry:
             apply(steps)
         for st in steps:
             state = ("would update" if dry else "created" if st["old"] is None else "updated") if st["changed"] else "unchanged"
             note = f"  ({st['note']})" if st.get("note") else ""
             print(f"{state}  {os.path.relpath(st['file'])}{note}")
-        return print("\nDry run: nothing written." if dry else "\nDone. Commit these files so your whole team gets them.")
+        print("\nDry run: nothing written." if dry else "\nDone. Commit these files so your whole team gets them.")
+        if auto and _detect_via(os.getcwd(), opt)[1]:
+            print(f"\n{NOT_ON_PATH}")
+        return 0
     if cmd == "map":
         r = build_map(args or ["."], max_tokens=num(opt("max", None), 2000))
         if not r["files"]:
@@ -241,6 +355,8 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     try:
         return run(argv[0] if argv else "", argv[1:]) or 0
+    except KeyboardInterrupt:
+        return 130
     except Exception as e:
         err(f"tokenlite: {e}")
         return 1
